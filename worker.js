@@ -3,6 +3,7 @@
 //   GET /           현황 페이지
 //   GET /api/status 마지막으로 조회한 상태(JSON)
 //   GET /api/live   치지직 채널(한화생명관전)의 라이브 여부·제목·시청자·팔로워(JSON)
+//   티어·점수·최근 10게임은 요청 제한을 넘지 않게 여러 번의 cron에 나눠서 채웁니다
 // 쓰는 값: 비밀 RIOT_API_KEY, 변수 PLATFORM/REGION(wrangler.toml), 선수 목록 players.json
 import PAGE from "./index.html";
 import PLAYERS from "./players.json";
@@ -52,6 +53,69 @@ async function chzzkLive() {
   };
 }
 
+// ---- 티어·점수·최근 10게임 ----
+const PROFILES_PER_RUN = 2;   // 1회에 티어·경기 목록을 새로 받는 선수 수
+const MATCHES_PER_RUN = 10;   // 1회에 받는 경기 상세 수 (개발용 키 제한: 1초 20건, 2분 100건)
+const HISTORY = 10;
+
+async function updateProfiles(env, profiles, targets, fetchFn, now) {
+  const get = async (url) => {
+    const r = await riot(fetchFn, url, env.RIOT_API_KEY);
+    if (r.status === 429 || r.status === 401 || r.status === 403) throw new Error(`stop ${r.status}`);
+    return r;
+  };
+  const platform = `https://${env.PLATFORM}.api.riotgames.com`;
+  const region = `https://${env.REGION}.api.riotgames.com`;
+
+  // 가장 오래전에 갱신한 선수부터
+  const stale = [...targets].sort((a, b) => (profiles[a]?.at || 0) - (profiles[b]?.at || 0)).slice(0, PROFILES_PER_RUN);
+  for (const puuid of stale) {
+    const p = (profiles[puuid] ||= { at: 0, rank: null, ids: [], games: {} });
+    const lr = await get(`${platform}/lol/league/v4/entries/by-puuid/${puuid}`);
+    if (lr.ok) {
+      const solo = (await lr.json()).find((e) => e.queueType === "RANKED_SOLO_5x5");
+      p.rank = solo ? { tier: solo.tier, division: solo.rank, lp: solo.leaguePoints } : { tier: "UNRANKED" };
+    }
+    const ir = await get(`${region}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${HISTORY}`);
+    if (ir.ok) {
+      p.ids = await ir.json();
+      p.games = Object.fromEntries(Object.entries(p.games).filter(([id]) => p.ids.includes(id)));
+    }
+    p.at = now;
+  }
+
+  // 아직 없는 경기를 선수들에게 고르게, 최신 것부터
+  const queue = [];
+  for (let i = 0; i < HISTORY; i++) {
+    for (const puuid of targets) {
+      const id = profiles[puuid]?.ids[i];
+      if (id && !(id in profiles[puuid].games) && !queue.includes(id)) queue.push(id);
+    }
+  }
+  for (const id of queue.slice(0, MATCHES_PER_RUN)) {
+    const r = await get(`${region}/lol/match/v5/matches/${id}`);
+    if (!r.ok && r.status !== 404) continue;
+    const info = r.ok ? (await r.json()).info : null;
+    for (const puuid of targets) {             // 같이 한 경기는 한 번의 요청으로 함께 채움
+      const p = profiles[puuid];
+      if (!p?.ids.includes(id)) continue;
+      const me = info?.participants.find((x) => x.puuid === puuid);
+      p.games[id] = me
+        ? { c: me.championId, w: me.win, r: me.gameEndedInEarlySurrender && info.gameDuration < 300, k: me.kills, d: me.deaths, a: me.assists }
+        : null;
+    }
+  }
+}
+
+function profileView(p, champs) {
+  const recent = (p?.ids || []).map((id) => p.games[id]).filter(Boolean).map((g) => ({
+    name: champs.map[String(g.c)] || "",
+    image: champs.img?.[String(g.c)] ? `https://ddragon.leagueoflegends.com/cdn/${champs.ver}/img/champion/${champs.img[String(g.c)]}.png` : "",
+    win: g.w, remake: g.r, k: g.k, d: g.d, a: g.a,
+  }));
+  return { rank: p?.rank || null, recent };
+}
+
 export function describeGame(game, champs, now = Date.now()) {
   const mode = QUEUES[game.gameQueueConfigId] || "게임";
   return {
@@ -75,13 +139,14 @@ export async function poll(env, store, fetchFn = fetch, now = Date.now()) {
   let champs = await store.get("champs");
   let degraded = false;
 
-  if (!champs || now - champs.at > CHAMPS_MAX_AGE_MS) {
+  if (!champs || !champs.img || now - champs.at > CHAMPS_MAX_AGE_MS) {
     try {
       const vers = await (await fetchFn("https://ddragon.leagueoflegends.com/api/versions.json")).json();
       const data = await (await fetchFn(`https://ddragon.leagueoflegends.com/cdn/${vers[0]}/data/ko_KR/champion.json`)).json();
       const map = {};
-      for (const c of Object.values(data.data)) map[c.key] = c.name;
-      champs = { at: now, map };
+      const img = {};
+      for (const c of Object.values(data.data)) { map[c.key] = c.name; img[c.key] = c.id; }
+      champs = { at: now, ver: vers[0], map, img };
       await store.put("champs", champs);
     } catch { champs = champs || { at: 0, map: {} }; }
   }
@@ -114,7 +179,24 @@ export async function poll(env, store, fetchFn = fetch, now = Date.now()) {
   }
 
   await store.put("puuids", puuids);
-  const status = { updated: now, degraded, players: out };
+
+  const profiles = (await store.get("profiles")) || {};
+  const puuidOf = (name) => puuids[players.find((p) => String(p.name || "").trim() === name)?.riotId];
+  for (const x of out) {                      // 방금 게임이 끝난 선수는 먼저 갱신
+    const id = puuidOf(x.name);
+    if (x.state === "idle" && profiles[id] && prev.players.find((b) => b.name === x.name)?.state === "ingame") profiles[id].at = 0;
+  }
+  if (!degraded) {
+    try { await updateProfiles(env, profiles, out.map((x) => puuidOf(x.name)).filter(Boolean), fetchFn, now); }
+    catch { /* 제한에 걸리면 다음 실행에서 이어서 */ }
+    await store.put("profiles", profiles);
+  }
+  const rows = out.map((x) => ({
+    ...x,
+    position: players.find((p) => String(p.name || "").trim() === x.name)?.position || "",
+    ...profileView(profiles[puuidOf(x.name)], champs),
+  }));
+  const status = { updated: now, degraded, players: rows };
   await store.put("status", status);
   return status;
 }

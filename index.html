@@ -32,7 +32,6 @@ h1{font-size:22px;margin:0}
 .banners{display:grid;gap:10px;margin:18px 0 0}
 .banners:empty{display:none}
 .banner-ph{display:block;aspect-ratio:1860/820;border-radius:12px;background:#3b3d42}
-main>header,#notice,ul,footer{max-width:720px;margin-left:auto;margin-right:auto}
 .live-card{display:grid;grid-template-columns:100px 1fr auto;grid-template-areas:"av name badge" "av title title" "av stats stats";gap:2px 28px;align-items:center;margin-top:12px;padding:16px 36px;background:var(--card);border:1px solid var(--line);border-radius:16px;color:inherit;text-decoration:none}
 .live-card:hover{border-color:#3a3f49}
 .lc-av{grid-area:av;display:block;width:100px;height:100px;border-radius:50%;object-fit:cover;background:#3b3d42}
@@ -47,16 +46,25 @@ main>header,#notice,ul,footer{max-width:720px;margin-left:auto;margin-right:auto
 .banners a,.banners span{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .banners img,.banners video{display:block;width:100%;height:auto;aspect-ratio:1860/820;object-fit:cover}
 ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
-li{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
-li.watching{border-color:var(--watch)}
-.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--idle)}
-.watching .dot{background:var(--watch)}.ingame .dot{background:var(--ingame)}.waiting .dot{background:var(--wait)}.error .dot{background:var(--err)}.other .dot{background:var(--wait)}
-.name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.name small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
-.badge{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line);color:var(--sub);white-space:nowrap}
-.watching .badge{background:var(--watch);color:#1a1200}
-.ingame .badge{color:var(--ingame)}.waiting .badge,.other .badge{color:var(--wait)}
-.empty{padding:28px;text-align:center;color:var(--sub)}
+li{display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-areas:"who state" "who games" "rank games";gap:8px 20px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li.ingame{border-color:var(--ingame)}
+.who{grid-area:who;display:flex;align-items:center;align-self:start;gap:10px;min-width:0}
+.who img{width:28px;height:28px;flex:none}
+.name{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank{grid-area:rank;align-self:end;font-size:14px;color:var(--sub);font-weight:600}
+.rank b{display:block;font-size:16px;color:var(--text)}
+.state{grid-area:state;justify-self:end;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.badge{font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line);white-space:nowrap}
+.ingame .badge{color:var(--ingame)}
+.games{grid-area:games;align-self:center;justify-self:end;display:grid;grid-template-columns:repeat(10,52px);gap:8px;min-height:68px;align-items:center}
+.game{text-align:center;font-size:11px;line-height:1.3;color:var(--sub);white-space:nowrap;letter-spacing:-.3px}
+.game i{display:block;aspect-ratio:1;border:2px solid #3b82f6;border-radius:8px;overflow:hidden;background:#3b3d42;margin-bottom:4px}
+.game.lose i{border-color:#ef4444}.game.remake i{border-color:var(--idle)}
+.game img{display:block;width:100%;height:100%}
+.games .none{grid-column:1/-1;font-size:13px;color:var(--sub);text-align:right}
+@media (max-width:860px){li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who state" "games games" "rank rank";gap:12px}.games{justify-self:stretch;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}}
+@media (max-width:560px){.games{grid-template-columns:repeat(5,minmax(0,52px));justify-content:space-between;row-gap:10px}}
+.empty{grid-column:1/-1;display:block;padding:28px;text-align:center;color:var(--sub)}
 footer{margin-top:18px;font-size:12px;color:var(--sub)}
 </style>
 </head>
@@ -97,7 +105,39 @@ const STALE_MS = 180000;
 const BANNERS = [
 ];
 const $ = id => document.getElementById(id);
-const ORDER = {watching:0, ingame:1, other:2, waiting:3, error:4, idle:5};
+const POS = {top:["탑",0], jungle:["정글",1], middle:["미드",2], bottom:["바텀",3], utility:["서포터",4]};
+const POS_ICON = p => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/svg/position-${p}.svg`;
+const TIERS = {IRON:"아이언",BRONZE:"브론즈",SILVER:"실버",GOLD:"골드",PLATINUM:"플래티넘",EMERALD:"에메랄드",DIAMOND:"다이아몬드",MASTER:"마스터",GRANDMASTER:"그랜드마스터",CHALLENGER:"챌린저"};
+const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+function playerRow(p){
+  const li=el("li",p.state);
+  const who=el("div","who"), pos=POS[p.position];
+  if(pos){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=i.title=pos[0]; i.onerror=()=>i.replaceWith(el("small","",pos[0])); who.append(i); }
+  who.append(el("span","name",p.name));
+  const state=el("div","state");
+  const playing=[p.champion, p.minutes!=null ? p.minutes+"분" : ""].filter(Boolean).join(" · ");
+  if(p.state==="ingame" && playing) state.append(el("span","",playing));
+  state.append(el("span","badge",p.label||"-"));
+  const rank=el("div","rank"), r=p.rank;
+  if(!r) rank.textContent="티어 확인 중";
+  else if(r.tier==="UNRANKED") rank.textContent="언랭크";
+  else {
+    const high=["MASTER","GRANDMASTER","CHALLENGER"].includes(r.tier);
+    rank.append(el("b","",(TIERS[r.tier]||r.tier)+(high?"":" "+r.division)), el("span","",Number(r.lp).toLocaleString("ko-KR")+" LP"));
+  }
+  const games=el("div","games");
+  if(!(p.recent||[]).length) games.append(el("span","none","최근 경기 확인 중"));
+  for(const g of p.recent||[]){
+    const result=g.remake?"다시하기":g.win?"승리":"패배";
+    const box=el("div","game"+(g.remake?" remake":g.win?"":" lose")); box.title=`${g.name} · ${result}`;
+    const frame=el("i");
+    if(g.image){ const i=el("img"); i.src=g.image; i.alt=`${g.name} ${result}`; frame.append(i); }
+    box.append(frame, el("span","",`${g.k}/${g.d}/${g.a}`)); games.append(box);
+  }
+  li.append(who,state,games,rank);
+  return li;
+}
+let drawn="";
 function ago(ms){const s=Math.max(0,Math.round(ms/1000));return s<60?s+"초 전":Math.round(s/60)+"분 전";}
 function render(d){
   const age = Date.now() - d.updated;
@@ -107,17 +147,14 @@ function render(d){
   const n = $("notice");
   n.hidden = live;
   if(!live) n.textContent = d.degraded ? "데이터 갱신이 잠시 멈췄어요. 마지막으로 확인한 상태를 보여드려요." : "갱신이 늦어지고 있어요. 마지막으로 확인한 상태를 보여드려요.";
-  const list = $("list"); list.textContent = "";
-  const players = (d.players||[]).slice().sort((a,b)=>(ORDER[a.state]??9)-(ORDER[b.state]??9));
-  if(!players.length){const li=document.createElement("li");li.className="empty";li.textContent="등록된 선수가 없어요.";list.append(li);}
-  for(const p of players){
-    const li=document.createElement("li"); li.className=p.state;
-    const dot=document.createElement("span"); dot.className="dot";
-    const nm=document.createElement("span"); nm.className="name"; nm.textContent=p.name;
-    const sub=[p.champion, p.minutes!=null && p.state==="ingame" ? p.minutes+"분" : ""].filter(Boolean).join(" · ");
-    if(sub){const s2=document.createElement("small"); s2.textContent=sub; nm.append(s2);}
-    const b=document.createElement("span"); b.className="badge"; b.textContent=p.label||"-";
-    li.append(dot,nm,b); list.append(li);
+  const order = p => POS[p.position]?.[1] ?? 9;
+  const players = (d.players||[]).slice().sort((a,b)=>order(a)-order(b));
+  const sig = JSON.stringify(players);
+  if(sig !== drawn){                       // 바뀐 게 있을 때만 다시 그림 (초상화 깜빡임 방지)
+    drawn = sig;
+    const list = $("list"); list.textContent = "";
+    if(!players.length) list.append(el("li","empty","등록된 선수가 없어요."));
+    list.append(...players.map(playerRow));
   }
   $("foot").textContent = "마지막 갱신 " + ago(age);
 }
