@@ -1,0 +1,24 @@
+name = "lol-status-site"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+PLATFORM = "kr"      # 게임 서버 (한국: kr)
+REGION = "asia"      # 계정 조회 지역 (한국: asia)
+
+[triggers]
+crons = ["* * * * *"]   # 1분마다 조회
+
+[[durable_objects.bindings]]
+name = "STATUS"
+class_name = "StatusStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StatusStore"]
+
+# page.html 을 문자열로 불러옵니다
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
