@@ -51,6 +51,7 @@ li.ingame{border-color:var(--ingame)}
 .who{grid-area:who;display:flex;align-items:center;align-self:start;gap:10px;min-width:0}
 .who img{width:28px;height:28px;flex:none}
 .name{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-tag{flex:none;padding:2px 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
 .rank{grid-area:rank;align-self:end;font-size:14px;color:var(--sub);font-weight:600}
 .rank b{display:block;font-size:16px;color:var(--text)}
 .state{grid-area:state;justify-self:end;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
@@ -114,6 +115,7 @@ function playerRow(p){
   const who=el("div","who"), pos=POS[p.position];
   if(pos){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=i.title=pos[0]; i.onerror=()=>i.replaceWith(el("small","",pos[0])); who.append(i); }
   who.append(el("span","name",p.name));
+  if(p.state==="ingame") who.append(el("span","live-tag","IN GAME"));
   const state=el("div","state");
   const playing=[p.champion, p.minutes!=null ? p.minutes+"분" : ""].filter(Boolean).join(" · ");
   if(p.state==="ingame" && playing) state.append(el("span","",playing));
@@ -137,7 +139,17 @@ function playerRow(p){
   li.append(who,state,games,rank);
   return li;
 }
+// 항상 표시하는 명단. 선수를 바꾸면 players.json과 함께 고쳐 주세요.
+const ROSTER = [["Kiin","top"],["Canyon","jungle"],["Zeka","middle"],["Gumayusi","bottom"],["Career","utility"]];
 let drawn="";
+function drawPlayers(found){
+  const players = ROSTER.map(([name,position])=>({state:"idle",label:"확인 중",...(found||[]).find(p=>p.name===name),name,position}));
+  const sig = JSON.stringify(players);
+  if(sig === drawn) return;                // 바뀐 게 있을 때만 다시 그림 (초상화 깜빡임 방지)
+  drawn = sig;
+  const list = $("list"); list.textContent = "";
+  list.append(...players.map(playerRow));
+}
 function ago(ms){const s=Math.max(0,Math.round(ms/1000));return s<60?s+"초 전":Math.round(s/60)+"분 전";}
 function render(d){
   const age = Date.now() - d.updated;
@@ -147,15 +159,7 @@ function render(d){
   const n = $("notice");
   n.hidden = live;
   if(!live) n.textContent = d.degraded ? "데이터 갱신이 잠시 멈췄어요. 마지막으로 확인한 상태를 보여드려요." : "갱신이 늦어지고 있어요. 마지막으로 확인한 상태를 보여드려요.";
-  const order = p => POS[p.position]?.[1] ?? 9;
-  const players = (d.players||[]).slice().sort((a,b)=>order(a)-order(b));
-  const sig = JSON.stringify(players);
-  if(sig !== drawn){                       // 바뀐 게 있을 때만 다시 그림 (초상화 깜빡임 방지)
-    drawn = sig;
-    const list = $("list"); list.textContent = "";
-    if(!players.length) list.append(el("li","empty","등록된 선수가 없어요."));
-    list.append(...players.map(playerRow));
-  }
+  drawPlayers(d.players);
   $("foot").textContent = "마지막 갱신 " + ago(age);
 }
 async function tick(){
@@ -212,7 +216,7 @@ async function loadLive(){
 }
 loadLive(); setInterval(()=>{ if(!document.hidden) loadLive(); }, 30000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadLive(); });
-tick(); setInterval(()=>{ if(!document.hidden) tick(); }, 10000);
+drawPlayers(); tick(); setInterval(()=>{ if(!document.hidden) tick(); }, 10000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tick(); });
 </script>
 </body>
