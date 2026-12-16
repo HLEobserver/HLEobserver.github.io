@@ -2,6 +2,7 @@
 //   cron(1분마다)  Riot API로 선수들의 '게임 중' 여부를 조회해 저장
 //   GET /           현황 페이지
 //   GET /api/status 마지막으로 조회한 상태(JSON)
+//   GET /api/live   치지직 채널(한화생명관전)의 라이브 여부·제목·시청자·팔로워(JSON)
 // 쓰는 값: 비밀 RIOT_API_KEY, 변수 PLATFORM/REGION(wrangler.toml), 선수 목록 players.json
 import PAGE from "./index.html";
 import PLAYERS from "./players.json";
@@ -18,6 +19,38 @@ const json = (obj, status = 200) =>
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
+
+// ---- 치지직 라이브 현황 (한화생명관전 채널) ----
+const CHZZK_ID = "3a0e5645ac3bbefdff1ebb11bc0c73ec";
+const CHZZK_HEADERS = { "user-agent": "Mozilla/5.0 (compatible; lol-status-site)", accept: "application/json" };
+
+async function chzzkGet(path, ttl) {
+  const r = await fetch(`https://api.chzzk.naver.com${path}`, {
+    headers: CHZZK_HEADERS,
+    cf: { cacheTtl: ttl, cacheEverything: true },   // 방문자가 많아도 치지직에는 짧게 캐시해서 요청
+  });
+  if (!r.ok) throw new Error(`chzzk ${r.status}`);
+  return (await r.json()).content || {};
+}
+
+async function chzzkLive() {
+  const [ch, st] = await Promise.allSettled([
+    chzzkGet(`/service/v1/channels/${CHZZK_ID}`, 60),              // 프로필 사진, 팔로워 수
+    chzzkGet(`/polling/v2/channels/${CHZZK_ID}/live-status`, 15),  // 방송 제목, 시청자 수, OPEN/CLOSE
+  ]);
+  if (ch.status !== "fulfilled" && st.status !== "fulfilled") return null;
+  const c = ch.value || {}, s = st.value || {};
+  const live = s.status === "OPEN";
+  return {
+    id: CHZZK_ID,
+    name: c.channelName || "",
+    image: c.channelImageUrl || "",
+    followers: typeof c.followerCount === "number" ? c.followerCount : null,
+    live,
+    title: live ? (s.liveTitle || "") : "",
+    viewers: live ? (s.concurrentUserCount ?? 0) : 0,
+  };
+}
 
 export function describeGame(game, champs, now = Date.now()) {
   const mode = QUEUES[game.gameQueueConfigId] || "게임";
@@ -106,6 +139,13 @@ export default {
     if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
     if (pathname === "/") {
       return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+    }
+    if (pathname === "/api/live") {
+      const d = await chzzkLive().catch(() => null);
+      return new Response(JSON.stringify(d || { error: "unavailable" }), {
+        status: d ? 200 : 502,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": d ? "public, max-age=15" : "no-store" },
+      });
     }
     if (pathname === "/api/status") return env.STATUS.get(env.STATUS.idFromName("main")).fetch(request);
     return json({ error: "not found" }, 404);
