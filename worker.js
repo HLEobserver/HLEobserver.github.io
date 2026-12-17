@@ -18,7 +18,7 @@ const CHAMPS_MAX_AGE_MS = 3 * 24 * 3600 * 1000;
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" },
   });
 
 // ---- 치지직 라이브 현황 (한화생명관전 채널) ----
@@ -226,7 +226,7 @@ export default {
       const d = await chzzkLive().catch(() => null);
       return new Response(JSON.stringify(d || { error: "unavailable" }), {
         status: d ? 200 : 502,
-        headers: { "content-type": "application/json; charset=utf-8", "cache-control": d ? "public, max-age=15" : "no-store" },
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": d ? "public, max-age=15" : "no-store", "access-control-allow-origin": "*" },
       });
     }
     if (pathname === "/api/status") return env.STATUS.get(env.STATUS.idFromName("main")).fetch(request);

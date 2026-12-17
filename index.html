@@ -97,6 +97,10 @@ footer{margin-top:18px;font-size:12px;color:var(--sub)}
   <footer id="foot"></footer>
 </main>
 <script>
+// Cloudflare Worker 주소 (끝에 / 없이). 배포 후 실제 주소로 바꾸세요.
+const API_BASE="https://lol-status-site.YOUR-SUBDOMAIN.workers.dev";
+</script>
+<script>
 const STALE_MS = 180000;
 // 배너: 아래 목록에 항목을 추가하면 선수 목록 위에 표시됩니다. 비워 두면 회색 단색 칸이 대신 나옵니다.
 // src = 이미지 주소(https://... 또는 data:image/...), href = 클릭 시 이동할 주소(없으면 클릭 불가), alt = 이미지 설명
@@ -164,7 +168,7 @@ function render(d){
 }
 async function tick(){
   try{
-    const r = await fetch("/api/status",{cache:"no-store"});
+    const r = await fetch(API_BASE+"/api/status",{cache:"no-store"});
     if(r.ok){ render(await r.json()); }
     else if(r.status===404){ $("liveText").textContent="대기 중"; $("notice").hidden=false; $("notice").textContent="아직 조회된 정보가 없어요. 1분 정도 뒤에 다시 확인해 주세요."; }
   }catch(e){ $("liveText").textContent="연결 오류"; }
@@ -200,7 +204,7 @@ try{ const n=localStorage.getItem("lcName"); if(n) $("lcName").textContent=n; }c
 async function loadLive(){
   const card=$("liveCard"), av=$("lcAv"), nm=$("lcName"), ti=$("lcTitle"), bd=$("lcBadge"), st=$("lcStats");
   try{
-    const r=await fetch("/api/live",{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
+    const r=await fetch(API_BASE+"/api/live",{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
     const d=await r.json();
     if(d.name){ nm.textContent=d.name; try{localStorage.setItem("lcName",d.name)}catch(e){} }
     bd.hidden=false; bd.classList.toggle("off",!d.live);
