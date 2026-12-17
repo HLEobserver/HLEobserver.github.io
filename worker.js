@@ -164,12 +164,16 @@ export async function poll(env, store, fetchFn = fetch, now = Date.now()) {
         const [gn, tag] = riotId.split("#");
         const r = await riot(fetchFn, `https://${env.REGION}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gn)}/${encodeURIComponent(tag)}`, env.RIOT_API_KEY);
         if (r.status === 401 || r.status === 403) { degraded = true; keep(); continue; }
+        if (!r.ok) console.log("riot account", riotId, r.status, await r.clone().text());
         if (!r.ok) { keep({ state: "error", label: "확인 중" }); continue; }
         puuids[riotId] = (await r.json()).puuid;
       }
       const r = await riot(fetchFn, `https://${env.PLATFORM}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${puuids[riotId]}`, env.RIOT_API_KEY);
       if (r.status === 404) { out.push({ name, state: "idle", label: "게임 중 아님" }); continue; }
       if (r.status === 401 || r.status === 403) { degraded = true; keep(); continue; }
+      if (!r.ok) console.log("riot spectator", riotId, r.status);
+      // 400: 다른 앱의 키로 저장한 puuid일 수 있음. 지우면 다음 실행에서 다시 조회
+      if (r.status === 400) { delete puuids[riotId]; keep(); continue; }
       if (!r.ok) { keep(); continue; }          // 429 등: 이전 상태 유지
       const game = await r.json();
       const me = (game.participants || []).find((x) => x.puuid === puuids[riotId]);
