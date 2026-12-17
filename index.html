@@ -124,20 +124,21 @@ const TIERS = {IRON:"아이언",BRONZE:"브론즈",SILVER:"실버",GOLD:"골드"
 const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const pad2=n=>String(n).padStart(2,"0");
 function fmtElapsed(start){const s=Math.max(0,Math.floor((Date.now()-start)/1000));return pad2(Math.floor(s/60))+":"+pad2(s%60);}
-setInterval(()=>{ document.querySelectorAll(".badge[data-start]").forEach(b=>{ b.textContent="IN GAME · "+fmtElapsed(Number(b.dataset.start)); }); }, 1000);
+setInterval(()=>{ document.querySelectorAll(".badge[data-start]").forEach(b=>{ b.textContent=b.dataset.head+" ("+fmtElapsed(Number(b.dataset.start))+")"; }); }, 1000);
 function playerRow(p){
   const li=el("li",p.state);
   const who=el("div","who"), pos=POS[p.position];
   if(pos){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=i.title=pos[0]; i.onerror=()=>i.replaceWith(el("small","",pos[0])); who.append(i); }
   who.append(el("span","name",p.name));
   const state=el("div","state");
-  if(p.state==="ingame" && p.champion) state.append(el("span","",p.champion));
   const badge=el("span","badge");
   if(p.state==="ingame"){
     // 게임 시작 시각(ms). 서버가 못 주면 분 단위 값으로 대신 계산
     const start = p.startedAt || (p.minutes!=null ? Date.now()-p.minutes*60000 : null);
-    if(start){ badge.dataset.start=start; badge.textContent="IN GAME · "+fmtElapsed(start); }
-    else badge.textContent="IN GAME";
+    const head="IN GAME"+(p.champion?" · "+p.champion:"");
+    badge.dataset.head=head;
+    if(start){ badge.dataset.start=start; badge.textContent=head+" ("+fmtElapsed(start)+")"; }
+    else badge.textContent=head;
   } else badge.textContent = p.label==="게임 중 아님" ? "NOT IN GAME" : (p.label||"-");
   state.append(badge);
   const rank=el("div","rank"), r=p.rank;
