@@ -54,7 +54,7 @@ async function chzzkLive() {
 }
 
 // ---- 티어·점수·최근 10게임 ----
-const PROFILES_PER_RUN = 2;   // 1회에 티어·경기 목록을 새로 받는 선수 수
+const PROFILES_PER_RUN = 5;   // 1회에 티어·경기 목록을 새로 받는 선수 수 (선수 5명 전원을 매분 갱신. 1회 요청 수 최대 약 30건, Riot 한도 2분 100건 이내)
 const MATCHES_PER_RUN = 10;   // 1회에 받는 경기 상세 수 (개발용 키 제한: 1초 20건, 2분 100건)
 const HISTORY = 10;
 
