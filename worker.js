@@ -123,6 +123,7 @@ export function describeGame(game, champs, now = Date.now()) {
     label: `${mode} 게임 중`,
     champion: game._champion || "",
     minutes: game.gameStartTime ? Math.max(0, Math.floor((now - game.gameStartTime) / 60000)) : null,
+    startedAt: game.gameStartTime || null,   // 페이지에서 00:00 타이머를 초 단위로 돌리는 데 씀
   };
 }
 
