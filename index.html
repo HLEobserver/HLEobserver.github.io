@@ -217,13 +217,17 @@ async function tick(){
 // 치지직 라이브 현황 (한화생명관전)
 const CHZZK_ID="3a0e5645ac3bbefdff1ebb11bc0c73ec";
 const nf=n=>Number(n).toLocaleString("ko-KR");
-try{ const n=localStorage.getItem("lcName"); if(n) $("lcName").textContent=n; }catch(e){}
+const LC_AV_DEFAULT=$("lcAv").src;   // 치지직 사진을 못 받아올 때 쓰는 기본 사진
+$("lcAv").referrerPolicy="no-referrer";
+$("lcAv").addEventListener("error",()=>{ if($("lcAv").src!==LC_AV_DEFAULT) $("lcAv").src=LC_AV_DEFAULT; });
+try{ const n=localStorage.getItem("lcName"); if(n) $("lcName").textContent=n; const im=localStorage.getItem("lcImg"); if(im) $("lcAv").src=im; }catch(e){}
 async function loadLive(){
   const card=$("liveCard"), av=$("lcAv"), nm=$("lcName"), ti=$("lcTitle"), bd=$("lcBadge"), st=$("lcStats");
   try{
     const r=await fetch(API_BASE+"/api/live",{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
     const d=await r.json();
     if(d.name){ nm.textContent=d.name; try{localStorage.setItem("lcName",d.name)}catch(e){} }
+    if(d.image){ if(av.src!==d.image) av.src=d.image; try{localStorage.setItem("lcImg",d.image)}catch(e){} }   // 치지직 프로필 사진을 그대로 따라감
     bd.hidden=false; bd.classList.toggle("off",!d.live);
     bd.textContent=d.live?"● LIVE":"OFFLINE";
     ti.classList.toggle("dim",!d.live);
