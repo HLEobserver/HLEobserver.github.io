@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>실시간 관전 현황</title>
+<title>한화생명 솔로랭크 현황</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--bg:#000;--card:#111317;--line:#23262d;--text:#f2f3f6;--sub:#9aa1af;
 --watch:#f59e0b;--ingame:#34d399;--wait:#60a5fa;--idle:#6b7280;--err:#f87171;color-scheme:dark}
@@ -69,6 +72,8 @@ li.ingame{border-color:var(--ingame)}
 footer{margin-top:18px;font-size:12px;color:var(--sub)}
 .site-info{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-top:24px;padding:16px 0;border-top:1px solid var(--line);font-size:12px;color:var(--sub);word-break:keep-all}
 .site-info p{margin:0}
+.privacy-link{flex-basis:100%;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
+.privacy-link:hover,.privacy-link:focus-visible{color:var(--text)}
 .contact{display:flex;align-items:center;gap:8px;margin-left:auto}
 .contact button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
 </style>
@@ -95,13 +100,14 @@ footer{margin-top:18px;font-size:12px;color:var(--sub)}
     <span id="lcBadge" class="lc-badge" hidden>● LIVE</span>
     <span id="lcStats" class="lc-stats"></span>
   </a>
-  <header><h1>실시간 관전 현황</h1><span id="live"><i></i><span id="liveText">불러오는 중</span></span></header>
+  <header><h1>실시간 솔로랭크 현황</h1><span id="live"><i></i><span id="liveText">불러오는 중</span></span></header>
   <div id="notice" hidden></div>
   <ul id="list" aria-live="polite"></ul>
   <footer id="foot"></footer>
   <div class="site-info">
     <p>이 사이트는 비공식으로 운영되는 팬 사이트이며, 한화생명e스포츠 / 라이엇 게임즈와 관계가 없습니다.</p>
     <div class="contact"><span>문의: hle.observer@gmail.com</span><button type="button" id="copyMail">복사</button></div>
+    <a class="privacy-link" href="privacy.html">개인정보처리방침</a>
   </div>
 </main>
 <script>
