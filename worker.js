@@ -128,7 +128,7 @@ async function updateLadder(env, store, profiles, fetchFn, now) {
     const ladder = { at: now, counts };
     await store.put("ladder", ladder);
     return ladder;
-  } catch { return old || null; }   // 실패하면 이전 값을 그대로 씀
+  } catch (e) { console.log("ladder", String(e)); return old || null; }   // 실패하면 이전 값을 그대로 씀
 }
 
 function placeOf(rank, ladder) {
