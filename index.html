@@ -49,16 +49,19 @@ h1{font-size:22px;margin:0}
 .banners a,.banners span{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .banners img,.banners video{display:block;width:100%;height:auto;aspect-ratio:1860/820;object-fit:cover}
 ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
-li{display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-areas:"who state" "who games" "rank games";gap:8px 20px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-areas:"who state" "who games" "rank games";gap:8px 20px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 li.ingame{border-color:var(--ingame)}
 .who{grid-area:who;display:flex;align-items:center;align-self:start;gap:10px;min-width:0}
 .who img{width:28px;height:28px;flex:none}
 .name{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-tag{flex:none;padding:2px 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
 .rank{grid-area:rank;align-self:end;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);font-weight:600}
-.rank img{width:var(--emblem,112px);height:var(--emblem,112px);margin:-14px -6px -14px -14px;flex:none;object-fit:contain}
+.rank .emb{width:80px;height:80px;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rank .emb img{width:100%;height:100%;object-fit:contain;display:block}
+.rank .emb img.raw{transform:scale(1.6)}   /* 여백을 자를 수 없을 때(이미지 서버가 허용 안 함) 가운데를 확대해서 대신함 */
 .rank div{min-width:0;line-height:1.35}
 .rank b{display:block;font-size:16px;color:var(--text)}
+.rank b,.rank span{white-space:nowrap}
 .rank em{font-style:normal;color:var(--sub);font-weight:500;margin-left:4px}
 .state{grid-area:state;justify-self:end;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .badge{font-variant-numeric:tabular-nums;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line);white-space:nowrap}
@@ -132,6 +135,27 @@ const POS_ICON = p => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol
 // 티어 엠블럼 이미지 주소 (CommunityDragon). 바꾸려면 이 줄만 고치세요.
 const EMBLEM_BASE="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/";
 const emblemUrl = (tier) => EMBLEM_BASE+"emblem-"+tier.toLowerCase()+".png";   // 이미지를 다른 곳/내 폴더로 바꿀 땐 이 줄만 고치세요
+// 엠블럼의 투명 여백을 자동으로 잘라서(가운데 그림만) 보여줍니다. 한 번 자른 건 기억해 둡니다.
+const EMB_CACHE = {};
+function loadEmblem(img, tier, fail){
+  if(EMB_CACHE[tier]){ img.src=EMB_CACHE[tier].src; if(EMB_CACHE[tier].raw) img.classList.add("raw"); return; }
+  const url=emblemUrl(tier), done=(src,raw)=>{ EMB_CACHE[tier]={src,raw}; img.src=src; if(raw) img.classList.add("raw"); };
+  const probe=new Image(); probe.crossOrigin="anonymous";
+  probe.onload=()=>{
+    try{
+      const w=probe.naturalWidth, h=probe.naturalHeight, c=document.createElement("canvas"); c.width=w; c.height=h;
+      const x=c.getContext("2d"); x.drawImage(probe,0,0);
+      const d=x.getImageData(0,0,w,h).data; let x0=w,y0=h,x1=-1,y1=-1;
+      for(let y=0;y<h;y++) for(let i=0;i<w;i++) if(d[(y*w+i)*4+3]>24){ if(i<x0)x0=i; if(i>x1)x1=i; if(y<y0)y0=y; if(y>y1)y1=y; }
+      if(x1<0) return done(url,true);
+      const cw=x1-x0+1, ch=y1-y0+1, o=document.createElement("canvas"); o.width=cw; o.height=ch;
+      o.getContext("2d").drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
+      done(o.toDataURL("image/png"),false);
+    }catch(e){ done(url,true); }
+  };
+  probe.onerror=()=>{ img.onerror=fail; img.classList.add("raw"); img.src=url; };   // CORS 허용이 없으면 일반 방식으로 다시 시도
+  probe.src=url;
+}
 const TIERS = {IRON:"아이언",BRONZE:"브론즈",SILVER:"실버",GOLD:"골드",PLATINUM:"플래티넘",EMERALD:"에메랄드",DIAMOND:"다이아몬드",MASTER:"마스터",GRANDMASTER:"그랜드마스터",CHALLENGER:"챌린저"};
 const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const pad2=n=>String(n).padStart(2,"0");
@@ -156,8 +180,8 @@ function playerRow(p){
   const rank=el("div","rank"), r=p.rank;
   if(!r) rank.textContent="티어 확인 중";
   else {
-    const emblem=el("img"); emblem.src=emblemUrl(r.tier); emblem.alt=""; emblem.loading="lazy";
-    emblem.onerror=()=>emblem.remove();   // 이미지를 못 불러오면 글자만 표시
+    const emblem=el("span","emb"), eimg=el("img"); eimg.alt=""; emblem.append(eimg);
+    loadEmblem(eimg, r.tier, ()=>emblem.remove());   // 이미지를 못 불러오면 글자만 표시
     const txt=el("div");
     if(r.tier==="UNRANKED") txt.append(el("b","","언랭크"));
     else {
