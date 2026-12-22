@@ -133,6 +133,8 @@ async function updateLadder(env, store, profiles, fetchFn, now) {
 
 function placeOf(rank, ladder) {
   if (!ladder || !rank || !HIGH_TIERS.includes(rank.tier)) return null;
+  const lps = Object.keys(ladder.counts).map(Number);
+  if (!lps.length || rank.lp < Math.min(...lps)) return null;   // 받은 명단 맨 아래보다도 낮으면 명단 밖이라 등수를 알 수 없음
   let above = 0;
   for (const [lp, n] of Object.entries(ladder.counts)) if (Number(lp) > rank.lp) above += n;
   return above + 1;
