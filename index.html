@@ -56,7 +56,7 @@ li.ingame{border-color:var(--ingame)}
 .name{font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-tag{flex:none;padding:2px 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
 .rank{grid-area:rank;align-self:end;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);font-weight:600}
-.rank img{width:88px;height:88px;margin:-8px -4px -8px -8px;flex:none;object-fit:contain}
+.rank img{width:var(--emblem,112px);height:var(--emblem,112px);margin:-14px -6px -14px -14px;flex:none;object-fit:contain}
 .rank div{min-width:0;line-height:1.35}
 .rank b{display:block;font-size:16px;color:var(--text)}
 .rank em{font-style:normal;color:var(--sub);font-weight:500;margin-left:4px}
@@ -131,6 +131,7 @@ const POS = {top:["탑",0], jungle:["정글",1], middle:["미드",2], bottom:["�
 const POS_ICON = p => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/svg/position-${p}.svg`;
 // 티어 엠블럼 이미지 주소 (CommunityDragon). 바꾸려면 이 줄만 고치세요.
 const EMBLEM_BASE="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/";
+const emblemUrl = (tier) => EMBLEM_BASE+"emblem-"+tier.toLowerCase()+".png";   // 이미지를 다른 곳/내 폴더로 바꿀 땐 이 줄만 고치세요
 const TIERS = {IRON:"아이언",BRONZE:"브론즈",SILVER:"실버",GOLD:"골드",PLATINUM:"플래티넘",EMERALD:"에메랄드",DIAMOND:"다이아몬드",MASTER:"마스터",GRANDMASTER:"그랜드마스터",CHALLENGER:"챌린저"};
 const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
 const pad2=n=>String(n).padStart(2,"0");
@@ -155,7 +156,7 @@ function playerRow(p){
   const rank=el("div","rank"), r=p.rank;
   if(!r) rank.textContent="티어 확인 중";
   else {
-    const emblem=el("img"); emblem.src=EMBLEM_BASE+"emblem-"+r.tier.toLowerCase()+".png"; emblem.alt=""; emblem.loading="lazy";
+    const emblem=el("img"); emblem.src=emblemUrl(r.tier); emblem.alt=""; emblem.loading="lazy";
     emblem.onerror=()=>emblem.remove();   // 이미지를 못 불러오면 글자만 표시
     const txt=el("div");
     if(r.tier==="UNRANKED") txt.append(el("b","","언랭크"));
