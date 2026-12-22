@@ -107,13 +107,44 @@ async function updateProfiles(env, profiles, targets, fetchFn, now) {
   }
 }
 
-function profileView(p, champs) {
+// ---- 서버 등수 (마스터 이상) ----
+// 챌린저·그랜드마스터·마스터 명단 전체를 받아 'LP별 인원수'만 저장하고, 내 LP보다 높은 사람 수 + 1 을 등수로 씁니다.
+// 1회 요청 수 3건, LADDER_MAX_AGE_MS 마다만 새로 받습니다.
+const LADDER_MAX_AGE_MS = 5 * 60 * 1000;
+const HIGH_TIERS = ["MASTER", "GRANDMASTER", "CHALLENGER"];
+
+async function updateLadder(env, store, profiles, fetchFn, now) {
+  const needed = Object.values(profiles).some((p) => HIGH_TIERS.includes(p?.rank?.tier));
+  if (!needed) return null;
+  const old = await store.get("ladder");
+  if (old && now - old.at < LADDER_MAX_AGE_MS) return old;
+  try {
+    const counts = {};
+    for (const q of ["challengerleagues", "grandmasterleagues", "masterleagues"]) {
+      const r = await riot(fetchFn, `https://${env.PLATFORM}.api.riotgames.com/lol/league/v4/${q}/by-queue/RANKED_SOLO_5x5`, env.RIOT_API_KEY);
+      if (!r.ok) throw new Error(`ladder ${r.status}`);
+      for (const e of (await r.json()).entries || []) counts[e.leaguePoints] = (counts[e.leaguePoints] || 0) + 1;
+    }
+    const ladder = { at: now, counts };
+    await store.put("ladder", ladder);
+    return ladder;
+  } catch { return old || null; }   // 실패하면 이전 값을 그대로 씀
+}
+
+function placeOf(rank, ladder) {
+  if (!ladder || !rank || !HIGH_TIERS.includes(rank.tier)) return null;
+  let above = 0;
+  for (const [lp, n] of Object.entries(ladder.counts)) if (Number(lp) > rank.lp) above += n;
+  return above + 1;
+}
+
+function profileView(p, champs, ladder) {
   const recent = (p?.ids || []).map((id) => p.games[id]).filter(Boolean).map((g) => ({
     name: champs.map[String(g.c)] || "",
     image: champs.img?.[String(g.c)] ? `https://ddragon.leagueoflegends.com/cdn/${champs.ver}/img/champion/${champs.img[String(g.c)]}.png` : "",
     win: g.w, remake: g.r, k: g.k, d: g.d, a: g.a,
   }));
-  return { rank: p?.rank || null, recent };
+  return { rank: p?.rank ? { ...p.rank, place: placeOf(p.rank, ladder) } : null, recent };
 }
 
 export function describeGame(game, champs, now = Date.now()) {
@@ -196,10 +227,11 @@ export async function poll(env, store, fetchFn = fetch, now = Date.now()) {
     catch { /* 제한에 걸리면 다음 실행에서 이어서 */ }
     await store.put("profiles", profiles);
   }
+  const ladder = degraded ? null : await updateLadder(env, store, profiles, fetchFn, now);
   const rows = out.map((x) => ({
     ...x,
     position: players.find((p) => String(p.name || "").trim() === x.name)?.position || "",
-    ...profileView(profiles[puuidOf(x.name)], champs),
+    ...profileView(profiles[puuidOf(x.name)], champs, ladder),
   }));
   const status = { updated: now, degraded, players: rows };
   await store.put("status", status);
