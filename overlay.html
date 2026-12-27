@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>전적 카드 오버레이</title>
+<!--
+  OBS 브라우저 소스용 전적 카드 가로 배치 (카드 1장 = 352 x 184, 간격 25)
+  소스 크기: 1860 x 184 (5명)
+-->
+<!-- 글꼴: template.html과 동일 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --card:#111317; --line:#23262d; --text:#f2f3f6; --sub:#9aa1af;
+  --win:#3b82f6; --lose:#ef4444; --remake:#6b7280; --empty:#2a2d33;
+  --gap:25px;   /* 카드 사이 간격 */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden}
+body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
+#cards{display:flex;gap:var(--gap);width:max-content}
+.card{width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+
+/* 위 절반: 티어 사진 | 포지션+닉네임 / 티어+점수 */
+.top{display:flex;align-items:center;gap:10px;padding:0 10px;min-height:0;border-bottom:1px solid var(--line)}
+.emb{width:74px;height:74px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.emb img{width:100%;height:100%;object-fit:contain}
+.emb img.raw{transform:scale(1.6)}
+.info{flex:1;min-width:0}
+.who{display:flex;align-items:center;gap:7px;height:34px}
+.who img{width:26px;height:26px;flex:none}
+.name{font-size:29px;font-weight:700;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank{font-size:19px;font-weight:700;line-height:24px;white-space:nowrap}
+.rank .lp{margin-left:6px}
+.rank .place{margin-left:5px;color:var(--sub);font-weight:600}
+
+.rank .wr{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#3a3d44;color:#ff8a1f;line-height:1.35}
+
+/* 아래 절반: 최근 7경기 */
+.bottom{display:flex;flex-direction:column;justify-content:center;min-height:0}
+.label{padding-left:6px;margin-bottom:3px;font-size:13px;line-height:14px;font-weight:700;color:var(--sub);letter-spacing:.5px}
+.games{display:grid;grid-template-columns:repeat(7,44px);justify-content:center;column-gap:5px}
+.game{text-align:center}
+.game i{display:block;width:44px;height:44px;border:2px solid var(--win);background:var(--empty);overflow:hidden}
+.game img{display:block;width:100%;height:100%;transform:scale(1.08)}
+.game span{display:block;margin-top:4px;height:15px;font-size:13px;line-height:15px;font-weight:600;color:var(--sub);white-space:nowrap;letter-spacing:-.2px}
+.game.lose i{border-color:var(--lose)}
+.game.remake i{border-color:var(--remake)}
+.game.none i{border-color:var(--line)}
+</style>
+</head>
+<body>
+<div id="cards"></div>
+<script>
+const API_BASE = "https://lol-status-site.hle-observer.workers.dev";
+const GAMES = 7;                 // 표시할 최근 경기 수
+const REFRESH_MS = 10000;        // 갱신 주기
+
+const HIGH = ["MASTER","GRANDMASTER","CHALLENGER"];
+const POS_ICON = p => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/svg/position-${p}.svg`;
+const emblemUrl = t => `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${t.toLowerCase()}.png`;
+const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+
+// 엠블럼의 투명 여백을 잘라서 보여줌 (사이트와 같은 방식, 한 번 자른 건 기억)
+const EMB = {};
+function loadEmblem(img, tier){
+  if(EMB[tier]){ img.src=EMB[tier].src; if(EMB[tier].raw) img.classList.add("raw"); return; }
+  const url = emblemUrl(tier);
+  const done = (src,raw) => { EMB[tier]={src,raw}; img.src=src; if(raw) img.classList.add("raw"); };
+  const probe = new Image(); probe.crossOrigin = "anonymous";
+  probe.onload = () => {
+    try{
+      const w=probe.naturalWidth, h=probe.naturalHeight, c=document.createElement("canvas"); c.width=w; c.height=h;
+      const x=c.getContext("2d"); x.drawImage(probe,0,0);
+      const d=x.getImageData(0,0,w,h).data; let x0=w,y0=h,x1=-1,y1=-1;
+      for(let y=0;y<h;y++) for(let i=0;i<w;i++) if(d[(y*w+i)*4+3]>24){ if(i<x0)x0=i; if(i>x1)x1=i; if(y<y0)y0=y; if(y>y1)y1=y; }
+      if(x1<0) return done(url,true);
+      const cw=x1-x0+1, ch=y1-y0+1, o=document.createElement("canvas"); o.width=cw; o.height=ch;
+      o.getContext("2d").drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
+      done(o.toDataURL("image/png"), false);
+    }catch(e){ done(url,true); }
+  };
+  probe.onerror = () => { img.onerror=()=>img.remove(); img.classList.add("raw"); img.src=url; };
+  probe.src = url;
+}
+
+function card(p){
+  const c = el("div","card"), top = el("div","top"), emb = el("div","emb"), info = el("div","info");
+  const who = el("div","who");
+  if(p.position){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=""; i.onerror=()=>i.remove(); who.append(i); }
+  who.append(el("span","name",p.name));
+  const rank = el("div","rank"), r = p.rank;
+  if(!r) rank.textContent = "-";
+  else {
+    const img=el("img"); img.alt=""; emb.append(img); loadEmblem(img, r.tier);
+    if(r.tier==="UNRANKED") rank.textContent = "UNRANKED";
+    else {
+      rank.append(el("span","", r.tier + (HIGH.includes(r.tier) ? "" : " "+r.division)),
+                  el("span","lp", Number(r.lp).toLocaleString("en-US")+" LP"));
+      if(r.place) rank.append(el("span","place","#"+Number(r.place).toLocaleString("en-US")));
+      const total = (r.wins||0) + (r.losses||0);          // 솔로랭크 승률
+      if(total) rank.append(el("span","wr", Math.round(r.wins*100/total)+"%"));
+    }
+  }
+  info.append(who, rank); top.append(emb, info);
+
+  const games = el("div","games"), recent = (p.recent||[]).slice(0,GAMES);   // 왼쪽이 가장 최근
+  for(let n=0;n<GAMES;n++){
+    const g = recent[n];
+    const box = el("div","game"+(!g ? " none" : g.remake ? " remake" : g.win ? "" : " lose"));
+    const frame = el("i");
+    if(g && g.image){ const i=el("img"); i.src=g.image; i.alt=g.name; frame.append(i); }
+    box.append(frame, el("span","", g ? `${g.k}/${g.d}/${g.a}` : ""));
+    games.append(box);
+  }
+  const bottom = el("div","bottom");
+  bottom.append(el("div","label","RECENT MATCHES"), games);
+  c.append(top, bottom);
+  return c;
+}
+
+// 긴 글자는 칸에 맞게 줄임
+function fit(node){
+  let size = parseFloat(getComputedStyle(node).fontSize);
+  while(node.scrollWidth > node.clientWidth && size > 11) node.style.fontSize = (size -= 0.5)+"px";
+}
+
+const box = document.getElementById("cards");
+let drawn = "";
+function draw(players){
+  const sig = JSON.stringify(players.map(p => [p.name,p.position,p.rank,(p.recent||[]).slice(0,GAMES)]));
+  if(sig===drawn) return;          // 바뀐 게 있을 때만 다시 그림 (깜빡임 방지)
+  drawn = sig;
+  box.replaceChildren(...players.map(card));
+  box.querySelectorAll(".rank").forEach(fit);
+}
+
+async function tick(){
+  try{
+    const r = await fetch(API_BASE+"/api/status", {cache:"no-store"});
+    if(r.ok) draw((await r.json()).players || []);
+  }catch(e){ /* 실패하면 마지막 화면 유지 */ }
+}
+const fontsReady = Promise.all([600,700].map(w => document.fonts.load(w+" 16px Rajdhani")));
+Promise.race([fontsReady, new Promise(done => setTimeout(done, 3000))])
+  .finally(() => { tick(); setInterval(tick, REFRESH_MS); });
+document.fonts.addEventListener("loadingdone", () => box.querySelectorAll(".rank").forEach(n => { n.style.fontSize=""; fit(n); }));
+</script>
+</body>
+</html>

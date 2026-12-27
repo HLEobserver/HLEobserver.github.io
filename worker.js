@@ -74,7 +74,7 @@ async function updateProfiles(env, profiles, targets, fetchFn, now) {
     const lr = await get(`${platform}/lol/league/v4/entries/by-puuid/${puuid}`);
     if (lr.ok) {
       const solo = (await lr.json()).find((e) => e.queueType === "RANKED_SOLO_5x5");
-      p.rank = solo ? { tier: solo.tier, division: solo.rank, lp: solo.leaguePoints } : { tier: "UNRANKED" };
+      p.rank = solo ? { tier: solo.tier, division: solo.rank, lp: solo.leaguePoints, wins: solo.wins, losses: solo.losses } : { tier: "UNRANKED" };
     }
     const ir = await get(`${region}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${HISTORY}`);
     if (ir.ok) {
