@@ -31,6 +31,7 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 .who{display:flex;align-items:center;gap:7px;height:34px}
 .who img{width:26px;height:26px;flex:none}
 .name{font-size:29px;font-weight:700;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{flex:none;padding:0 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:14px;font-weight:700;line-height:20px;letter-spacing:.5px}
 .rank{font-size:19px;font-weight:700;line-height:24px;white-space:nowrap}
 .rank .lp{margin-left:6px}
 .rank .place{margin-left:5px;color:var(--sub);font-weight:600}
@@ -90,6 +91,7 @@ function card(p){
   const who = el("div","who");
   if(p.position){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=""; i.onerror=()=>i.remove(); who.append(i); }
   who.append(el("span","name",p.name));
+  if(p.state==="ingame") who.append(el("span","live","LIVE"));      // 게임 중 표시
   const rank = el("div","rank"), r = p.rank;
   if(!r) rank.textContent = "-";
   else {
@@ -129,7 +131,7 @@ function fit(node){
 const box = document.getElementById("cards");
 let drawn = "";
 function draw(players){
-  const sig = JSON.stringify(players.map(p => [p.name,p.position,p.rank,(p.recent||[]).slice(0,GAMES)]));
+  const sig = JSON.stringify(players.map(p => [p.name,p.position,p.state,p.rank,(p.recent||[]).slice(0,GAMES)]));
   if(sig===drawn) return;          // 바뀐 게 있을 때만 다시 그림 (깜빡임 방지)
   drawn = sig;
   box.replaceChildren(...players.map(card));
