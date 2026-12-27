@@ -49,7 +49,9 @@ h1{font-size:22px;margin:0}
 .banners a,.banners span{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .banners img,.banners video{display:block;width:100%;height:auto;aspect-ratio:1860/820;object-fit:cover}
 ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
-li{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-areas:"who state" "who games" "rank games";gap:8px 20px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{background:var(--card);border:1px solid var(--line);border-radius:12px}
+li>a{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-areas:"who state" "who games" "rank games";gap:8px 20px;padding:16px;border-radius:inherit;color:inherit;text-decoration:none}
+li:hover{border-color:#3a3f49}
 li.ingame{border-color:var(--ingame)}
 .who{grid-area:who;display:flex;align-items:center;align-self:start;gap:10px;min-width:0}
 .who img{width:28px;height:28px;flex:none}
@@ -72,7 +74,7 @@ li.ingame{border-color:var(--ingame)}
 .game.lose i{border-color:#ef4444}.game.remake i{border-color:var(--idle)}
 .game img{display:block;width:100%;height:100%}
 .games .none{grid-column:1/-1;font-size:13px;color:var(--sub);text-align:right}
-@media (max-width:860px){li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who state" "games games" "rank rank";gap:12px}.games{justify-self:stretch;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}}
+@media (max-width:860px){li>a{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who state" "games games" "rank rank";gap:12px}.games{justify-self:stretch;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}}
 @media (max-width:560px){.games{grid-template-columns:repeat(5,minmax(0,52px));justify-content:space-between;row-gap:10px}}
 .empty{grid-column:1/-1;display:block;padding:28px;text-align:center;color:var(--sub)}
 footer{margin-top:18px;font-size:12px;color:var(--sub)}
@@ -201,14 +203,17 @@ function playerRow(p){
     if(g.image){ const i=el("img"); i.src=g.image; i.alt=`${g.name} ${result}`; frame.append(i); }
     box.append(frame, el("span","",`${g.k}/${g.d}/${g.a}`)); games.append(box);
   }
-  li.append(who,state,games,rank);
+  const card=el("a"), [gameName,tag]=p.riotId.split("#");
+  card.href="https://www.deeplol.gg/summoner/kr/"+encodeURIComponent(gameName)+"-"+encodeURIComponent(tag);   // 카드를 누르면 딥롤 전적으로 이동
+  card.target="_blank"; card.rel="noopener noreferrer";
+  card.append(who,state,games,rank); li.append(card);
   return li;
 }
-// 항상 표시하는 명단. 선수를 바꾸면 players.json과 함께 고쳐 주세요.
-const ROSTER = [["Kiin","top"],["Canyon","jungle"],["Zeka","middle"],["Gumayusi","bottom"],["Career","utility"]];
+// 항상 표시하는 명단 [이름, 포지션, 라이엇 ID]. 선수나 계정을 바꾸면 players.json과 함께 고쳐 주세요.
+const ROSTER = [["Kiin","top","kiin#KR1"],["Canyon","jungle","JUGKlNG#kr"],["Zeka","middle","suis#kr7"],["Gumayusi","bottom","HLE Gumayusi#0298"],["Career","utility","HLE Career#1015"]];
 let drawn="";
 function drawPlayers(found){
-  const players = ROSTER.map(([name,position])=>({state:"idle",label:"확인 중",...(found||[]).find(p=>p.name===name),name,position}));
+  const players = ROSTER.map(([name,position,riotId])=>({state:"idle",label:"확인 중",...(found||[]).find(p=>p.name===name),name,position,riotId}));
   const sig = JSON.stringify(players);
   if(sig === drawn) return;                // 바뀐 게 있을 때만 다시 그림 (초상화 깜빡임 방지)
   drawn = sig;
