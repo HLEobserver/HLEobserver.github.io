@@ -20,23 +20,24 @@
 html,body{background:transparent;overflow:hidden}
 body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
 #cards{display:flex;gap:var(--gap);width:max-content}
-.card{width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 
 /* 위 절반: 티어 사진 | 포지션+닉네임 / 티어+점수 */
-.top{display:flex;align-items:center;gap:10px;padding:0 10px;min-height:0;border-bottom:1px solid var(--line)}
-.emb{width:74px;height:74px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.top{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;min-height:0;border-bottom:1px solid var(--line)}
+.emb{width:70px;height:70px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .emb img{width:100%;height:100%;object-fit:contain}
 .emb img.raw{transform:scale(1.6)}
 .info{flex:1;min-width:0}
-.who{display:flex;align-items:center;gap:7px;height:34px}
-.who img{width:26px;height:26px;flex:none}
-.name{font-size:29px;font-weight:700;line-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live{flex:none;padding:0 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:14px;font-weight:700;line-height:20px;letter-spacing:.5px}
-.rank{font-size:19px;font-weight:700;line-height:24px;white-space:nowrap}
-.rank .lp{margin-left:6px}
-.rank .place{margin-left:5px;color:var(--sub);font-weight:600}
+.who{display:flex;align-items:center;gap:7px;height:42px}
+.who img{width:31px;height:31px;flex:none}
+.name{font-size:36px;font-weight:700;line-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{position:absolute;top:8px;right:8px;padding:0 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:14px;font-weight:700;line-height:20px;letter-spacing:.5px}
+/* 가장 긴 "GRANDMASTER 1,999 LP #1,999 99%"가 들어가는 고정 크기 */
+.rank{font-size:16.5px;font-weight:700;line-height:24px;white-space:nowrap}
+.rank .lp{margin-left:4px}
+.rank .place{margin-left:4px;color:var(--sub);font-weight:600}
 
-.rank .wr{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#3a3d44;color:#ff8a1f;line-height:1.35}
+.rank .wr{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;background:#3a3d44;color:#ff8a1f;line-height:1.35}
 
 /* 아래 절반: 최근 7경기 */
 .bottom{display:flex;flex-direction:column;justify-content:center;min-height:0}
@@ -45,7 +46,7 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 .game{text-align:center}
 .game i{display:block;width:44px;height:44px;border:2px solid var(--win);background:var(--empty);overflow:hidden}
 .game img{display:block;width:100%;height:100%;transform:scale(1.08)}
-.game span{display:block;margin-top:4px;height:15px;font-size:13px;line-height:15px;font-weight:600;color:var(--sub);white-space:nowrap;letter-spacing:-.2px}
+.game span{display:block;margin-top:4px;height:15px;font-size:13px;line-height:15px;font-weight:600;color:#fff;white-space:nowrap;letter-spacing:-.2px}
 .game.lose i{border-color:var(--lose)}
 .game.remake i{border-color:var(--remake)}
 .game.none i{border-color:var(--line)}
@@ -91,7 +92,6 @@ function card(p){
   const who = el("div","who");
   if(p.position){ const i=el("img"); i.src=POS_ICON(p.position); i.alt=""; i.onerror=()=>i.remove(); who.append(i); }
   who.append(el("span","name",p.name));
-  if(p.state==="ingame") who.append(el("span","live","LIVE"));      // 게임 중 표시
   const rank = el("div","rank"), r = p.rank;
   if(!r) rank.textContent = "-";
   else {
@@ -119,13 +119,8 @@ function card(p){
   const bottom = el("div","bottom");
   bottom.append(el("div","label","RECENT MATCHES"), games);
   c.append(top, bottom);
+  if(p.state==="ingame"){ c.append(el("span","live","LIVE")); who.style.paddingRight="44px"; }   // 게임 중 표시 (오른쪽 위 고정)
   return c;
-}
-
-// 긴 글자는 칸에 맞게 줄임
-function fit(node){
-  let size = parseFloat(getComputedStyle(node).fontSize);
-  while(node.scrollWidth > node.clientWidth && size > 11) node.style.fontSize = (size -= 0.5)+"px";
 }
 
 const box = document.getElementById("cards");
@@ -135,7 +130,6 @@ function draw(players){
   if(sig===drawn) return;          // 바뀐 게 있을 때만 다시 그림 (깜빡임 방지)
   drawn = sig;
   box.replaceChildren(...players.map(card));
-  box.querySelectorAll(".rank").forEach(fit);
 }
 
 async function tick(){
@@ -144,10 +138,7 @@ async function tick(){
     if(r.ok) draw((await r.json()).players || []);
   }catch(e){ /* 실패하면 마지막 화면 유지 */ }
 }
-const fontsReady = Promise.all([600,700].map(w => document.fonts.load(w+" 16px Rajdhani")));
-Promise.race([fontsReady, new Promise(done => setTimeout(done, 3000))])
-  .finally(() => { tick(); setInterval(tick, REFRESH_MS); });
-document.fonts.addEventListener("loadingdone", () => box.querySelectorAll(".rank").forEach(n => { n.style.fontSize=""; fit(n); }));
+tick(); setInterval(tick, REFRESH_MS);
 </script>
 </body>
 </html>
