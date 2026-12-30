@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --card:#111317; --line:#23262d; --text:#f2f3f6; --sub:#9aa1af;
+  --card:rgba(17,19,23,.9); --line:#23262d; --text:#f2f3f6; --sub:#9aa1af;
   --win:#3b82f6; --lose:#ef4444; --remake:#6b7280; --empty:#2a2d33;
   --gap:25px;   /* 카드 사이 간격 */
 }
@@ -20,7 +20,10 @@
 html,body{background:transparent;overflow:hidden}
 body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
 #cards{display:flex;gap:var(--gap);width:max-content}
-.card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:0;overflow:hidden}
+/* 게임 중: 빨간 내부 테두리 2px (바깥 1px + 안쪽 1px) */
+.card.ingame{border-color:#dc2626}
+.card.ingame::after{content:"";position:absolute;inset:0;border:1px solid #dc2626;pointer-events:none}
 
 /* 위 절반: 티어 사진 | 포지션+닉네임 / 티어+점수 */
 .top{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;min-height:0;border-bottom:1px solid var(--line)}
@@ -31,13 +34,13 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 .who{display:flex;align-items:center;gap:7px;height:42px}
 .who img{width:31px;height:31px;flex:none}
 .name{font-size:36px;font-weight:700;line-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live{position:absolute;top:8px;right:8px;padding:0 7px;border-radius:5px;background:#dc2626;color:#fff;font-size:14px;font-weight:700;line-height:20px;letter-spacing:.5px}
+.live{flex:none;margin-left:auto;padding:0 10px;background:#dc2626;color:#fff;font-size:20px;font-weight:700;line-height:28px;letter-spacing:.5px}
 /* 가장 긴 "GRANDMASTER 1,999 LP #1,999 99%"가 들어가는 고정 크기 */
 .rank{font-size:16.5px;font-weight:700;line-height:24px;white-space:nowrap}
 .rank .lp{margin-left:4px}
 .rank .place{margin-left:4px;color:var(--sub);font-weight:600}
 
-.rank .wr{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;background:#3a3d44;color:#ff8a1f;line-height:1.35}
+.rank .wr{display:inline-block;margin-left:4px;padding:0 5px;background:#3a3d44;color:#ff8a1f;line-height:1.35}
 
 /* 아래 절반: 최근 7경기 */
 .bottom{display:flex;flex-direction:column;justify-content:center;min-height:0}
@@ -119,7 +122,7 @@ function card(p){
   const bottom = el("div","bottom");
   bottom.append(el("div","label","RECENT MATCHES"), games);
   c.append(top, bottom);
-  if(p.state==="ingame"){ c.append(el("span","live","LIVE")); who.style.paddingRight="44px"; }   // 게임 중 표시 (오른쪽 위 고정)
+  if(p.state==="ingame"){ c.classList.add("ingame"); who.append(el("span","live","LIVE")); }   // 게임 중 표시 (닉네임과 같은 줄, 오른쪽 끝)
   return c;
 }
 
