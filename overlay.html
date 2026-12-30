@@ -12,14 +12,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --card:rgba(17,19,23,.9); --line:#23262d; --text:#f2f3f6; --sub:#9aa1af;
+  --card:#111317; --line:#23262d; --text:#f2f3f6; --sub:#9aa1af;
   --win:#3b82f6; --lose:#ef4444; --remake:#6b7280; --empty:#2a2d33;
   --gap:25px;   /* 카드 사이 간격 */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:transparent;overflow:hidden}
-body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.9)}
-.emb img,.who img{filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}   /* 티어 사진·포지션 아이콘 그림자 */
+body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
 #cards{display:flex;gap:var(--gap);width:max-content}
 .card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:0;overflow:hidden}
 /* 게임 중: 빨간 내부 테두리 2px (바깥 1px + 안쪽 1px) */
