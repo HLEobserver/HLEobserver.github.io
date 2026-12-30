@@ -18,7 +18,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:transparent;overflow:hidden}
-body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
+body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.emb img,.who img{filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}   /* 티어 사진·포지션 아이콘 그림자 */
 #cards{display:flex;gap:var(--gap);width:max-content}
 .card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:0;overflow:hidden}
 /* 게임 중: 빨간 내부 테두리 2px (바깥 1px + 안쪽 1px) */
