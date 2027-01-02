@@ -107,6 +107,9 @@ async function updateProfiles(env, profiles, targets, fetchFn, now) {
   }
 }
 
+const champImage = (champs, id) =>
+  champs.img?.[String(id)] ? `https://ddragon.leagueoflegends.com/cdn/${champs.ver}/img/champion/${champs.img[String(id)]}.png` : "";
+
 // ---- 서버 등수 (마스터 이상) ----
 // 챌린저·그랜드마스터·마스터 명단 전체를 받아 'LP별 인원수'만 저장하고, 내 LP보다 높은 사람 수 + 1 을 등수로 씁니다.
 // 1회 요청 수 3건, LADDER_MAX_AGE_MS 마다만 새로 받습니다.
@@ -143,7 +146,7 @@ function placeOf(rank, ladder) {
 function profileView(p, champs, ladder) {
   const recent = (p?.ids || []).map((id) => p.games[id]).filter(Boolean).map((g) => ({
     name: champs.map[String(g.c)] || "",
-    image: champs.img?.[String(g.c)] ? `https://ddragon.leagueoflegends.com/cdn/${champs.ver}/img/champion/${champs.img[String(g.c)]}.png` : "",
+    image: champImage(champs, g.c),
     win: g.w, remake: g.r, k: g.k, d: g.d, a: g.a,
   }));
   return { rank: p?.rank ? { ...p.rank, place: placeOf(p.rank, ladder) } : null, recent };
@@ -155,6 +158,7 @@ export function describeGame(game, champs, now = Date.now()) {
     state: "ingame",
     label: `${mode} 게임 중`,
     champion: game._champion || "",
+    championImage: game._championImage || "",   // 지금 하고 있는 챔피언 초상화
     minutes: game.gameStartTime ? Math.max(0, Math.floor((now - game.gameStartTime) / 60000)) : null,
     startedAt: game.gameStartTime || null,   // 페이지에서 00:00 타이머를 초 단위로 돌리는 데 씀
   };
@@ -212,6 +216,7 @@ export async function poll(env, store, fetchFn = fetch, now = Date.now()) {
       const game = await r.json();
       const me = (game.participants || []).find((x) => x.puuid === puuids[riotId]);
       game._champion = me ? champs.map[String(me.championId)] || "" : "";
+      game._championImage = me ? champImage(champs, me.championId) : "";
       out.push({ name, ...describeGame(game, champs, now) });
     } catch { keep(); }
   }

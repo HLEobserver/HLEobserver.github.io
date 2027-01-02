@@ -21,9 +21,6 @@ html,body{background:transparent;overflow:hidden}
 body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
 #cards{display:flex;gap:var(--gap);width:max-content}
 .card{position:relative;width:352px;height:184px;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:0;overflow:hidden}
-/* 게임 중: 빨간 내부 테두리 3px (바깥 1px + 안쪽 2px) */
-.card.ingame{border-color:#dc2626}
-.card.ingame::after{content:"";position:absolute;inset:0;border:2px solid #dc2626;pointer-events:none}
 
 /* 위 절반: 티어 사진 | 포지션+닉네임 / 티어+점수 */
 .top{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;min-height:0;border-bottom:1px solid var(--line)}
@@ -34,7 +31,6 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 .who{display:flex;align-items:center;gap:7px;height:42px}
 .who img{width:31px;height:31px;flex:none}
 .name{font-size:36px;font-weight:700;line-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live{flex:none;margin-left:auto;padding:0 10px;background:#dc2626;color:#fff;font-size:20px;font-weight:700;line-height:28px;letter-spacing:.5px}
 /* 가장 긴 "GRANDMASTER 1,999 LP #1,999 99%"가 들어가는 고정 크기 */
 .rank{font-size:16.5px;font-weight:700;line-height:24px;white-space:nowrap}
 .rank .lp{margin-left:4px}
@@ -45,14 +41,23 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 /* 아래 절반: 최근 7경기 */
 .bottom{display:flex;flex-direction:column;justify-content:center;min-height:0}
 .label{padding-left:13px;margin-bottom:3px;font-size:13px;line-height:14px;font-weight:700;color:var(--sub);letter-spacing:.5px}
+/* 게임 중: 최근 전적 자리를 대신함. LIVE · 초상화 · 챔피언 · 시간 */
+.now{display:flex;align-items:center;gap:9px;padding:0 12px;font-weight:700;white-space:nowrap}
+.live{flex:none;padding:0 7px;background:#dc2626;color:#fff;font-size:18px;line-height:28px;letter-spacing:.5px}
+.face{--edge:#ff8a1f;flex:none;position:relative;width:60px;height:60px;overflow:hidden;background:var(--empty)}
+.face img{display:block;width:100%;height:100%;transform:scale(1.08)}
+.face::after,.game i::after{content:"";position:absolute;inset:0;border:2px solid var(--edge);pointer-events:none}
+.what{flex:1;min-width:0}
+.champ{font-size:26px;line-height:30px;overflow:hidden;text-overflow:ellipsis}
+.time{font-size:22px;line-height:26px;color:var(--sub)}
 .games{display:grid;grid-template-columns:repeat(7,42px);justify-content:center;column-gap:5px}
 .game{text-align:center}
-.game i{display:block;width:42px;height:42px;border:2px solid var(--win);background:var(--empty);overflow:hidden}
+.game i{--edge:var(--win);display:block;position:relative;width:42px;height:42px;background:var(--empty);overflow:hidden}
 .game img{display:block;width:100%;height:100%;transform:scale(1.08)}
 .game span{display:block;margin-top:4px;height:15px;font-size:13px;line-height:15px;font-weight:600;color:#fff;white-space:nowrap;letter-spacing:-.2px}
-.game.lose i{border-color:var(--lose)}
-.game.remake i{border-color:var(--remake)}
-.game.none i{border-color:var(--line)}
+.game.lose i{--edge:var(--lose)}
+.game.remake i{--edge:var(--remake)}
+.game.none i{--edge:var(--line)}
 </style>
 </head>
 <body>
@@ -90,6 +95,26 @@ function loadEmblem(img, tier){
   probe.src = url;
 }
 
+// 게임 시작 후 지난 시간 00:00 (로딩 중에는 00:00)
+function elapsed(start){
+  const s = start > 0 ? Math.max(0, Math.floor((Date.now()-start)/1000)) : 0;
+  return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
+}
+
+// 챔피언 영어 이름: 초상화 주소(.../cdn/버전/img/champion/TwistedFate.png)로 Riot 데이터에서 찾음
+const EN = {};
+function champName(url){
+  const m = url.match(/^(.*\/cdn\/[^/]+)\/img\/champion\/(\w+)\.png$/);
+  const e = el("div","champ");
+  if(!m) return e;
+  const [, base, id] = m;
+  e.textContent = id.replace(/([a-z])([A-Z])/g,"$1 $2");      // 받기 전이나 실패하면 파일 이름을 띄어 써서 표시
+  EN[base] ||= fetch(base+"/data/en_US/champion.json").then(r=>r.json()).then(j=>j.data)
+    .catch(()=>{ delete EN[base]; return null; });
+  EN[base].then(d => { if(d && d[id]) e.textContent = d[id].name; });
+  return e;
+}
+
 function card(p){
   const c = el("div","card"), top = el("div","top"), emb = el("div","emb"), info = el("div","info");
   const who = el("div","who");
@@ -120,16 +145,25 @@ function card(p){
     games.append(box);
   }
   const bottom = el("div","bottom");
-  bottom.append(el("div","label","RECENT MATCHES"), games);
+  if(p.state==="ingame"){                       // 게임 중: 최근 전적 대신 지금 게임
+    const now = el("div","now");
+    now.append(el("span","live","LIVE"));
+    if(p.championImage){ const f=el("span","face"), i=el("img"); i.src=p.championImage; i.alt=""; f.append(i); now.append(f); }
+    const what = el("div","what");             // 윗줄: 챔피언 영어 이름, 아랫줄: 게임 시간
+    if(p.championImage) what.append(champName(p.championImage));
+    const t = el("div","time",elapsed(p.startedAt)); t.dataset.start = p.startedAt || 0; what.append(t);
+    now.append(what);
+    bottom.append(now);
+  } else bottom.append(el("div","label","RECENT MATCHES"), games);
   c.append(top, bottom);
-  if(p.state==="ingame"){ c.classList.add("ingame"); who.append(el("span","live","LIVE")); }   // 게임 중 표시 (닉네임과 같은 줄, 오른쪽 끝)
+ 
   return c;
 }
 
 const box = document.getElementById("cards");
 let drawn = "";
 function draw(players){
-  const sig = JSON.stringify(players.map(p => [p.name,p.position,p.state,p.rank,(p.recent||[]).slice(0,GAMES)]));
+  const sig = JSON.stringify(players.map(p => [p.name,p.position,p.state,p.champion,p.championImage,p.startedAt,p.rank,(p.recent||[]).slice(0,GAMES)]));
   if(sig===drawn) return;          // 바뀐 게 있을 때만 다시 그림 (깜빡임 방지)
   drawn = sig;
   box.replaceChildren(...players.map(card));
@@ -142,6 +176,7 @@ async function tick(){
   }catch(e){ /* 실패하면 마지막 화면 유지 */ }
 }
 tick(); setInterval(tick, REFRESH_MS);
+setInterval(() => document.querySelectorAll(".time").forEach(t => t.textContent = elapsed(Number(t.dataset.start))), 1000);
 </script>
 </body>
 </html>
