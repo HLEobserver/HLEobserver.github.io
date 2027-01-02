@@ -50,6 +50,11 @@ body{color:var(--text);font-family:'Rajdhani','Noto Sans KR',sans-serif;font-var
 .what{flex:1;min-width:0}
 .champ{font-size:26px;line-height:30px;overflow:hidden;text-overflow:ellipsis}
 .time{font-size:22px;line-height:26px;color:var(--sub)}
+/* 게임 시작·종료 때 아래 절반만 페이드 (사라짐 0.15초 + 나타남 0.15초) */
+.bottom.out{animation:fadeout .15s ease forwards}
+.bottom.in{animation:fadein .15s ease}
+@keyframes fadeout{to{opacity:0}}
+@keyframes fadein{from{opacity:0}}
 .games{display:grid;grid-template-columns:repeat(7,42px);justify-content:center;column-gap:5px}
 .game{text-align:center}
 .game i{--edge:var(--win);display:block;position:relative;width:42px;height:42px;background:var(--empty);overflow:hidden}
@@ -162,11 +167,25 @@ function card(p){
 
 const box = document.getElementById("cards");
 let drawn = "";
+let wasLive = {};                 // 선수별 직전 게임 중 여부
 function draw(players){
   const sig = JSON.stringify(players.map(p => [p.name,p.position,p.state,p.champion,p.championImage,p.startedAt,p.rank,(p.recent||[]).slice(0,GAMES)]));
   if(sig===drawn) return;          // 바뀐 게 있을 때만 다시 그림 (깜빡임 방지)
   drawn = sig;
-  box.replaceChildren(...players.map(card));
+  const live = Object.fromEntries(players.map(p => [p.name, p.state==="ingame"]));
+  const changed = players.map(p => p.name in wasLive && wasLive[p.name] !== live[p.name]);
+  wasLive = live;
+  const render = () => box.replaceChildren(...players.map((p,n) => {
+    const c = card(p);
+    if(changed[n]) c.querySelector(".bottom").classList.add("in");
+    return c;
+  }));
+  if(!changed.includes(true)) return render();
+  players.forEach((p,n) => {
+    if(!changed[n]) return;
+    const b = box.children[n]?.querySelector(".bottom"); b?.classList.remove("in"); b?.classList.add("out");
+  });
+  setTimeout(render, 150);
 }
 
 async function tick(){
